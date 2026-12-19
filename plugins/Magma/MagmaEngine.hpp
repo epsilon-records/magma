@@ -218,9 +218,15 @@ inline int osFactor(const float* p) { return p[kSuperb] > 0.5f ? 32 : (p[kQualit
 // for 6, 12, 24, 48 dB/oct, sampled on an FFT grid, made causal by half the length and windowed. The bands sum to an
 // exact delay of L/2 samples.
 inline int slopeOrder(int sl) { return sl == kSlope6 ? 1 : (sl == kSlope12 ? 2 : (sl == kSlope24 ? 4 : 8)); }
-inline void designLinearBands(const float* xf, int nb, int sl, float fs, int L, std::vector<std::vector<float>>& h) {
-    const int n = slopeOrder(sl); h.assign(nb, std::vector<float>(L, 0.f));
-    epsilon::Fft f; f.init(L); std::vector<epsilon::cpx> buf(L);
+// Work memory for the design. init() allocates it, so that a redesign during playback does not.
+struct LinearDesign {
+    epsilon::Fft fft; std::vector<epsilon::cpx> buf; std::vector<double> sum; std::vector<std::vector<float>> h;
+    void init(int bands, int L) { fft.init(L); buf.assign(L, epsilon::cpx(0, 0)); sum.assign(L, 0.0); h.assign(bands, std::vector<float>(L, 0.f)); }
+};
+// designs bands 0..nb-1 into d.h; d must have been set up for at least nb bands and for length L
+inline void designLinearBands(const float* xf, int nb, int sl, float fs, int L, LinearDesign& d) {
+    const int n = slopeOrder(sl);
+    const epsilon::Fft& f = d.fft; std::vector<epsilon::cpx>& buf = d.buf; std::vector<std::vector<float>>& h = d.h;
     auto lp = [&](int i, float hz) { return 1.0 / (1.0 + std::pow(hz / xf[i], (double)n)); };
     for (int b = 0; b < nb; ++b) {
         for (int k = 0; k <= L / 2; ++k) {
@@ -238,7 +244,7 @@ inline void designLinearBands(const float* xf, int nb, int sl, float fs, int L, 
         }
     }
     // the window changes each kernel a little; put the difference back into the last band so the sum stays an exact delay
-    std::vector<double> sum(L, 0.0); for (int b = 0; b < nb; ++b) for (int i = 0; i < L; ++i) sum[i] += h[b][i];
+    std::vector<double>& sum = d.sum; std::fill(sum.begin(), sum.end(), 0.0); for (int b = 0; b < nb; ++b) for (int i = 0; i < L; ++i) sum[i] += h[b][i];
     for (int i = 0; i < L; ++i) h[nb - 1][i] += (float)((i == L / 2 ? 1.0 : 0.0) - sum[i]);
 }
 
@@ -358,6 +364,7 @@ public:
         linLen = 1024; while (linLen < (int)(0.085f * sr)) linLen <<= 1;
         for (int c = 0; c < 2; ++c) for (int b = 0; b < kMaxBands; ++b) { conv[c][b].init(kLinBlock, linLen); linOut[c][b].assign(kLinBlock, 0.f); }
         for (int c = 0; c < 2; ++c) linIn[c].assign(kLinBlock, 0.f);
+        linDesign.init(kMaxBands, linLen);
         int dl = 64; while (dl < linLen / 2 + kLinBlock + OversamplerN::latency(kMaxOs) + 8) dl <<= 1;
         dry[0].assign(dl, 0.f); dry[1].assign(dl, 0.f);
         configure();
@@ -482,8 +489,8 @@ private:
     }
     // (re)design the linear-phase band filters for the current crossovers
     void designLinear() {
-        std::vector<std::vector<float>> h; designLinearBands(linXf, nb, linSlope, fs, linLen, h);
-        for (int c = 0; c < 2; ++c) for (int b = 0; b < nb; ++b) conv[c][b].setKernel(h[b].data(), linLen);
+        designLinearBands(linXf, nb, linSlope, fs, linLen, linDesign);
+        for (int c = 0; c < 2; ++c) for (int b = 0; b < nb; ++b) conv[c][b].setKernel(linDesign.h[b].data(), linLen);
         for (int i = 0; i < 5; ++i) linDesXf[i] = linXf[i];
         linNb = nb; linDesSlope = linSlope; linDirty = false;
     }
@@ -692,6 +699,7 @@ private:
     static constexpr int kLinBlock = 256;
     bool linear = false, linDirty = false; int linLen = 4096, linPos = 0, linAge = 0, linNb = -1, linSlope = 1, linDesSlope = -1;
     float linXf[5] = { 120, 600, 2500, 6000, 12000 }, linDesXf[5] = {};
+    LinearDesign linDesign;
     epsilon::Convolver conv[2][kMaxBands]; std::vector<float> linIn[2], linOut[2][kMaxBands];
     OversamplerN bandUp[2][kMaxBands];
     Split split[2][kMaxBands - 1];

@@ -13,3 +13,4 @@ tests/modpresets
 tests/bench
 tests/*.log
 tests/compat2
+tests/alloc

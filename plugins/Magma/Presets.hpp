@@ -1,4 +1,4 @@
-// Factory presets. Each preset is a small function that changes the engine defaults. License: MIT.
+// Factory presets. Each preset is a small function that changes the engine defaults. License: MITNC-1.0.
 // Engine defaults: one band, Warm Tube at 30% drive, everything else neutral; modulation empty.
 #pragma once
 #include "MagmaEngine.hpp"

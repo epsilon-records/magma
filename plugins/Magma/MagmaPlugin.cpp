@@ -1,4 +1,4 @@
-// Magma — plugin entry point. License: MITNC-1.0.
+// Magma — plugin entry point. License: MIT.
 #include "MagmaPlugin.hpp"
 
 START_NAMESPACE_DISTRHO

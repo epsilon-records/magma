@@ -1,4 +1,4 @@
-// Magma — hover tips and the in-plugin help pages. License: MITNC-1.0.
+// Magma — hover tips and the in-plugin help pages. License: MIT.
 #pragma once
 #include "MagmaEngine.hpp"
 

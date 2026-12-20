@@ -1,5 +1,5 @@
 // User preset files: one plain-text file per preset ("symbol=value" lines), same format on every OS.
-// License: MITNC-1.0.
+// License: MIT.
 #pragma once
 #include "ParamDefs.hpp"
 #include <algorithm>

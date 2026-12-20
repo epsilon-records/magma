@@ -1,4 +1,4 @@
-// Magma — custom vector UI (DPF/NanoVG). Original design. License: MITNC-1.0.
+// Magma — custom vector UI (DPF/NanoVG). Original design. License: MIT.
 #include "DistrhoUI.hpp"
 #include "MagmaPlugin.hpp"
 #include "UserPresets.hpp"

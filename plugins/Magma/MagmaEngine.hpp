@@ -383,24 +383,27 @@ public:
     float eff(uint32_t p_) const { return effv[p_]; }
 
     // ---------------------------------------------------------------- render
+    // a NaN or infinite sample would stay in the filters, delays and followers for good, so a bad sample becomes silence
+    static inline float cleanIn(float x) { return std::fabs(x) < 1e6f ? x : 0.f; }
+
     void process(const float* inL, const float* inR, const float* scL, const float* scR, float* outL, float* outR, uint32_t n) {
         const int wantOs = osFactor(p); const bool wantLin = p[kXPhase] > 0.5f;
         if ((wantOs != os || wantLin != linear) && fadeState == 0) fadeState = 1;
         for (uint32_t i = 0; i < n; ++i) {
             if (--ctl <= 0) { ctl = kCtl; control(); }
             const bool ms = msMode;
-            float x[2] = { inL[i], inR[i] };
+            float x[2] = { cleanIn(inL[i]), cleanIn(inR[i]) };
             if (ms) { const float m = 0.5f * (x[0] + x[1]), s = 0.5f * (x[0] - x[1]); x[0] = m; x[1] = s; }
             // envelope followers and audio-triggered envelopes listen to the input (or the sidechain)
-            const float aIn = std::max(std::fabs(inL[i]), std::fabs(inR[i]));
-            const float aSc = (scL && scR) ? std::max(std::fabs(scL[i]), std::fabs(scR[i])) : 0.f;
+            const float aIn = std::max(std::fabs(cleanIn(inL[i])), std::fabs(cleanIn(inR[i])));
+            const float aSc = (scL && scR) ? std::max(std::fabs(cleanIn(scL[i])), std::fabs(cleanIn(scR[i]))) : 0.f;
             mods.follow(aIn, aSc);
             if (aIn > 1e-4f) silent = 0; else if (silent < 1 << 30) ++silent;
 
             // dry copy, delayed by the latency, for the global mix
             const int lat = (int)latency(), dm = (int)dry[0].size() - 1;
             float dryS[2];
-            for (int c = 0; c < 2; ++c) { dry[c][dryPos] = (c ? inR[i] : inL[i]); dryS[c] = dry[c][(dryPos - lat + dm + 1) & dm]; }
+            for (int c = 0; c < 2; ++c) { dry[c][dryPos] = (c ? cleanIn(inR[i]) : cleanIn(inL[i])); dryS[c] = dry[c][(dryPos - lat + dm + 1) & dm]; }
             dryPos = (dryPos + 1) & dm;
 
             float up[2][kMaxOs], y[2][kMaxOs];
@@ -437,7 +440,7 @@ public:
             }
             // analyser feed
             const uint32_t w = anaWrite.load() % kAna;
-            anaIn[w] = 0.5f * (inL[i] + inR[i]); anaOut[w] = 0.5f * (outL[i] + outR[i]); anaWrite.store(anaWrite.load() + 1);
+            anaIn[w] = 0.5f * (cleanIn(inL[i]) + cleanIn(inR[i])); anaOut[w] = 0.5f * (outL[i] + outR[i]); anaWrite.store(anaWrite.load() + 1);
             if (fadeState == 1) { fadeGain -= 1.f / 128.f; if (fadeGain <= 0) { fadeGain = 0; configure(); fadeState = 2; } }
             else if (fadeState == 2) { fadeGain += 1.f / 128.f; if (fadeGain >= 1) { fadeGain = 1; fadeState = 0; } }
         }

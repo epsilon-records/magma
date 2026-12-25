@@ -220,18 +220,22 @@ inline int osFactor(const float* p) { return p[kSuperb] > 0.5f ? 32 : (p[kQualit
 inline int slopeOrder(int sl) { return sl == kSlope6 ? 1 : (sl == kSlope12 ? 2 : (sl == kSlope24 ? 4 : 8)); }
 // Work memory for the design. init() allocates it, so that a redesign during playback does not.
 struct LinearDesign {
-    epsilon::Fft fft; std::vector<epsilon::cpx> buf; std::vector<double> sum; std::vector<std::vector<float>> h;
-    void init(int bands, int L) { fft.init(L); buf.assign(L, epsilon::cpx(0, 0)); sum.assign(L, 0.0); h.assign(bands, std::vector<float>(L, 0.f)); }
+    epsilon::Fft fft; std::vector<epsilon::cpx> buf; std::vector<double> sum, win, lp; std::vector<std::vector<float>> h;
+    void init(int bands, int L) { fft.init(L); buf.assign(L, epsilon::cpx(0, 0)); sum.assign(L, 0.0); h.assign(bands, std::vector<float>(L, 0.f));
+        lp.assign((size_t)bands * (L / 2 + 1), 0.0); win.resize(L);
+        for (int i = 0; i < L; ++i) win[i] = 0.42 - 0.5 * std::cos(2 * 3.14159265358979 * i / L) + 0.08 * std::cos(4 * 3.14159265358979 * i / L);   // Blackman
+    }
 };
 // designs bands 0..nb-1 into d.h; d must have been set up for at least nb bands and for length L
 inline void designLinearBands(const float* xf, int nb, int sl, float fs, int L, LinearDesign& d) {
     const int n = slopeOrder(sl);
     const epsilon::Fft& f = d.fft; std::vector<epsilon::cpx>& buf = d.buf; std::vector<std::vector<float>>& h = d.h;
-    auto lp = [&](int i, float hz) { return 1.0 / (1.0 + std::pow(hz / xf[i], (double)n)); };
+    // each crossover's low-pass curve, worked out once: it is the top of one band and the bottom of the next
+    const int M = L / 2 + 1;
+    for (int b = 0; b < nb - 1; ++b) for (int k = 0; k < M; ++k) { const float hz = (float)k * fs / L; d.lp[(size_t)b * M + k] = 1.0 / (1.0 + std::pow(hz / xf[b], (double)n)); }
     for (int b = 0; b < nb; ++b) {
         for (int k = 0; k <= L / 2; ++k) {
-            const float hz = (float)k * fs / L;
-            const double hi = b < nb - 1 ? lp(b, hz) : 1.0, lo = b > 0 ? lp(b - 1, hz) : 0.0;
+            const double hi = b < nb - 1 ? d.lp[(size_t)b * M + k] : 1.0, lo = b > 0 ? d.lp[(size_t)(b - 1) * M + k] : 0.0;
             const double m = hi - lo;
             // a linear-phase (delay L/2) response: alternate signs on the grid
             buf[k] = epsilon::cpx((float)(m * ((k & 1) ? -1.0 : 1.0)), 0.f);
@@ -239,8 +243,7 @@ inline void designLinearBands(const float* xf, int nb, int sl, float fs, int L, 
         }
         f.run(buf.data(), true);
         for (int i = 0; i < L; ++i) {
-            const double w = 0.42 - 0.5 * std::cos(2 * 3.14159265358979 * i / L) + 0.08 * std::cos(4 * 3.14159265358979 * i / L);   // Blackman
-            h[b][i] = (float)(buf[i].real() * (i == L / 2 ? 1.0 : w));
+            h[b][i] = (float)(buf[i].real() * (i == L / 2 ? 1.0 : d.win[i]));
         }
     }
     // the window changes each kernel a little; put the difference back into the last band so the sum stays an exact delay

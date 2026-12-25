@@ -5,7 +5,7 @@
 // wavefolder, bit/rate reduction, granular smear), envelope followers, ADSR envelopes, step LFOs,
 // windowed-sinc halfband oversampling (2x, 8x, 32x), linear-phase FIR band splitting (frequency-sampled
 // Linkwitz-Riley magnitudes, partitioned FFT convolution). No third-party product code, assets or disassembly were used.
-// License: MIT (see LICENSE).
+// License: MITNC-1.0 (see LICENSE).
 
 #pragma once
 #include "common/Halfband.hpp"

@@ -1,5 +1,5 @@
 // Presets for a single modulation source (an XLFO, an envelope generator or an envelope follower):
-// a factory list per kind plus user files, each holding only that source's fields. License: MIT.
+// a factory list per kind plus user files, each holding only that source's fields. License: MITNC-1.0.
 #pragma once
 #include "UserPresets.hpp"
 

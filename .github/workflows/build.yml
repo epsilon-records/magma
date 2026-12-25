@@ -16,8 +16,17 @@ jobs:
         run: |
           set -e
           cd tests
-          for t in features features2 compat compat2 fuzz presets modpresets; do
+          for t in features features2 compat compat2 fuzz presets modpresets alloc; do
             g++ -std=c++17 -O2 -I../plugins/Magma -o $t $t.cpp
+            ./$t > $t.log || { tail -40 $t.log | sed 's/^/::error::/'; exit 1; }
+            tail -2 $t.log
+          done
+      - name: Release-flag tests (fuzz and NaN recovery, built with the plugin's optimisation flags)
+        run: |
+          set -e
+          cd tests
+          for t in fuzz recovery; do
+            g++ -std=c++17 -O3 -ffast-math -fno-finite-math-only -I../plugins/Magma -o $t $t.cpp
             ./$t > $t.log || { tail -40 $t.log | sed 's/^/::error::/'; exit 1; }
             tail -2 $t.log
           done

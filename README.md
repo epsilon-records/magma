@@ -206,4 +206,4 @@ Release checks:
 
 The vendored headers in `plugins/Magma/common/` retain the license of the epsilon-common revision recorded in that directory.
 
-[MITNC-1.0](LICENSE) (source-available). Built with [DPF](https://github.com/DISTRHO/DPF) (ISC license) and its bundled NanoVG (zlib license). `plugins/Magma/ResizeHandle.hpp` comes from DPF's examples and keeps its ISC notice.
+[GPL-3.0-or-later](LICENSE). Built with [DPF](https://github.com/DISTRHO/DPF) (ISC license) and its bundled NanoVG (zlib license). `plugins/Magma/ResizeHandle.hpp` comes from DPF's examples and keeps its ISC notice.

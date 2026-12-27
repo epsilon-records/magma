@@ -1,4 +1,4 @@
-// Small iterative radix-2 complex FFT (power-of-two sizes). License: MITNC-1.0.
+// Small iterative radix-2 complex FFT (power-of-two sizes). License: GPL-3.0-or-later.
 #pragma once
 #include <cmath>
 #include <complex>
